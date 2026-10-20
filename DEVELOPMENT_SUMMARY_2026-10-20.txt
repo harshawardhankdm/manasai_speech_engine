@@ -1,0 +1,286 @@
+MANAS DEVELOPMENT SUMMARY
+Date: 2026-10-20
+Project: M CAD Solutions local voice assistant
+================================================================
+
+OVERVIEW
+--------
+
+The existing command-line voice assistant was extended into a local
+voice-to-voice application with:
+
+  Microphone -> Speech-to-Text -> Knowledge-aware LLM -> Text-to-Speech -> Speaker
+
+The existing STT and TTS modules were preserved. The CLI remains available
+and a PyQt6 graphical interface was added on top of the same pipeline.
+
+
+UBUNTU ENVIRONMENT
+------------------
+
+Added and validated:
+
+  - setup_env.sh
+  - start_manas.sh
+  - start_manas_gui.sh
+
+The runtime now uses MANAS_ROOT and defaults to the project directory when
+started through the launchers. Cache, model, and temporary directories are
+configured for Linux.
+
+Installed runtime dependencies include:
+
+  - numpy
+  - sounddevice
+  - pynvml
+  - onnxruntime
+  - huggingface_hub
+  - useful-moonshine-onnx
+  - kokoro-onnx
+  - llama-cpp-python
+  - PyQt6
+  - pandas
+  - pytest
+
+System audio dependencies were installed separately:
+
+  - PortAudio
+  - libsndfile
+  - espeak-ng
+  - ffmpeg
+
+
+DOWNLOADED MODELS
+-----------------
+
+The following models were downloaded into the project:
+
+  models/moonshine/encoder_model.onnx
+  models/moonshine/decoder_model_merged.onnx
+  models/qwen/qwen2.5-3b-instruct-q4_k_m.gguf
+  models/kokoro/kokoro-v1.0.onnx
+  models/kokoro/voices-v1.0.bin
+
+The current machine is an NVIDIA GeForce RTX 3050 Laptop GPU with 4 GiB
+VRAM. The application prewarm check reported approximately 0.33 GiB of
+visible GPU allocation.
+
+
+CLI PORTABILITY AND AUDIO IMPROVEMENTS
+--------------------------------------
+
+src/main.py:
+
+  - Removed hardcoded Windows E: paths.
+  - Added MANAS_ROOT support.
+  - Uses Linux-compatible project-relative model paths.
+  - Corrected case-insensitive Q4_K_M model discovery.
+
+src/audio_io.py:
+
+  - Added safe asyncio event-loop handoff from the PortAudio callback.
+  - Added microphone and speaker device selection.
+  - Added input and output audio-level telemetry.
+  - Preserved existing VAD, playback queue, and barge-in behavior.
+
+The CLI can still be started with:
+
+  ./start_manas.sh
+
+
+PYQT6 GUI
+---------
+
+New GUI files:
+
+  core/controller.py
+  core/__init__.py
+  ui/main_window.py
+  ui/orb.py
+  ui/__init__.py
+  gui_main.py
+  start_manas_gui.sh
+
+The GUI provides:
+
+  - Dark midnight-navy interface.
+  - Blue, cyan, and teal animated glowing orb.
+  - Listening, thinking, speaking, paused, idle, and error states.
+  - Audio-reactive orb animation.
+  - Orb click context actions.
+  - Spacebar context action.
+  - Pointer cursor and action tooltips.
+  - Mic pause/unpause control.
+  - TTS and LLM interruption.
+  - Existing microphone barge-in behavior.
+  - Live user transcript area.
+  - Streaming assistant reply area.
+  - Collapsible conversation history.
+  - Settings dialog for user name, microphone, speaker, voice,
+    live transcript visibility, and reply highlighting.
+
+The GUI runs the existing AudioIO, MoonshineSTT, QwenLLM, and KokoroTTS
+modules in a background Qt thread so the interface remains responsive.
+
+The GUI can be started with:
+
+  ./start_manas_gui.sh
+
+
+KNOWLEDGE BASE
+--------------
+
+Added:
+
+  config.py
+  core/knowledge.py
+  data/knowledge/mcad_solution_faq.csv
+  tests/test_knowledge.py
+
+The original root-level mcad_solution_faq.csv was preserved and copied into
+the requested data/knowledge/ directory.
+
+KnowledgeBase behavior:
+
+  - Loads every *.csv file in data/knowledge/.
+  - Uses pandas and utf-8-sig decoding.
+  - Keeps English rows only.
+  - Requires lang, topic, question, and answer columns.
+  - Drops empty questions and answers.
+  - Removes exact duplicates across files.
+  - Treats keywords and audio_file as optional.
+  - Strips leading ! from keywords and splits them on |.
+  - Keeps keywords for retrieval but excludes them from LLM context.
+  - Skips malformed files with a clear warning.
+  - Groups generated context by topic.
+  - Supports reload() and automatic reload_if_changed().
+  - Estimates tokens as len(text) // 4.
+
+The current FAQ contains:
+
+  - 56 English entries
+  - 56 Hindi entries
+  - 56 Marathi entries
+
+Only the 56 English entries are loaded into the LLM knowledge base.
+
+
+KNOWLEDGE CONTEXT STRATEGY
+--------------------------
+
+Configuration in config.py:
+
+  KB_MAX_CONTEXT_TOKENS = 6000
+  KB_RETRIEVAL_TOP_K = 8
+  LLM_CONTEXT_TOKENS = 4096
+
+The current English knowledge base is approximately 2,736 estimated tokens,
+so full-context mode is active.
+
+If future CSV files make the knowledge base exceed 6,000 estimated tokens,
+the KeywordRetriever selects the top 8 entries using overlap between the
+user question and each entry's question, topic, and keywords.
+
+The retriever is exposed through a Retriever protocol so an embedding-based
+retriever can be added later without changing the LLM or UI layers.
+
+
+LLM PROMPT AND SAFETY
+---------------------
+
+The existing Manas system prompt was preserved and extended with M CAD
+Solutions knowledge-base instructions:
+
+  - Answer only from the knowledge base.
+  - Say when the requested information is unavailable.
+  - Suggest contacting the institute when information is missing.
+  - Never invent fees, dates, phone numbers, or placement figures.
+  - Respond in English only.
+  - Keep replies short and conversational.
+  - Do not use markdown, bullets, emojis, or spoken URLs.
+  - Preserve exact numbers, phone numbers, emails, and TTS spellings.
+  - Knowledge is inserted between <knowledge_base> tags.
+
+QwenLLM now accepts an injectable system prompt and limits retained history
+to the most recent six messages. The default context window was increased
+from 2048 to 4096 tokens so the current knowledge prompt fits.
+
+LLM worker exceptions are now propagated instead of silently terminating
+the background generation thread.
+
+
+MODEL COMPATIBILITY FIX
+-----------------------
+
+The Kokoro model initially downloaded from the v1.1 release was incompatible
+with the installed kokoro-onnx package because its input schema expected
+float phoneme input while the package supplied integer input.
+
+The Kokoro model and voice files were replaced with the package-compatible
+v1.0 model files. Kokoro prewarming then completed successfully.
+
+
+VALIDATION COMPLETED
+--------------------
+
+  - Python source compilation passed.
+  - Shell syntax checks passed.
+  - GUI offscreen startup smoke test passed.
+  - Audio devices were detected through sounddevice.
+  - CLI pipeline prewarming completed.
+  - GPU telemetry completed.
+  - Knowledge-base production load completed.
+  - Knowledge-base pytest suite passed: 3 tests passed.
+
+Knowledge tests cover:
+
+  - Excluding non-English rows.
+  - Dropping empty and duplicate rows.
+  - Reloading newly added CSV files.
+  - Switching to retrieval mode when the token limit is exceeded.
+
+
+HOW TO ADD MORE FAQ DATA
+------------------------
+
+Place any additional CSV file in:
+
+  data/knowledge/
+
+Required columns:
+
+  lang,topic,question,answer
+
+Optional columns:
+
+  keywords,audio_file
+
+Use lang=en for rows intended for the LLM. Restart the application to load
+the files automatically. KnowledgeBase also supports reload() for live
+reload integrations.
+
+
+CURRENT START COMMANDS
+----------------------
+
+Graphical interface:
+
+  ./start_manas_gui.sh
+
+Command-line interface:
+
+  ./start_manas.sh
+
+Stop either application with Ctrl+C in its terminal.
+
+
+KNOWN LIMITATIONS
+-----------------
+
+  - Moonshine currently returns final transcripts, not incremental partial
+    word-by-word results.
+  - Kokoro currently returns sentence-level audio without word timestamps.
+  - GUI reply highlighting therefore falls back to sentence-level progress.
+  - Microphone and speaker defaults depend on the host audio configuration.
+  - The LLM uses keyword retrieval when the full knowledge context exceeds
+    the configured limit; embeddings are not yet implemented.

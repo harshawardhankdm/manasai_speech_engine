@@ -1,0 +1,15 @@
+$ErrorActionPreference = "Stop"
+$root = "E:\codesII\manasai"
+$env:HF_HOME = "$root\cache\huggingface"
+$env:TORCH_HOME = "$root\cache\torch"
+$env:PIP_CACHE_DIR = "$root\cache\pip"
+$env:TMPDIR = "$root\cache\temp"
+$env:TEMP = "$root\cache\temp"
+$env:TMP = "$root\cache\temp"
+$env:OLLAMA_MODELS = "$root\models\ollama"
+$drive = Get-PSDrive -Name C
+Write-Output ("C_FREE_BYTES=" + $drive.Free)
+Write-Output ("ROOT_BYTES=" + ((Get-ChildItem -LiteralPath $root -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum))
+Write-Output ("HF_HOME=" + $env:HF_HOME)
+Write-Output ("PIP_CACHE_DIR=" + $env:PIP_CACHE_DIR)
+Write-Output ("TEMP=" + $env:TEMP)

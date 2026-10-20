@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Model weights (downloaded by setup_env.*)
+models/
+
+# Caches (HF, torch, pip, temp)
+cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Logs
+*.log
+
+# Duplicate of data/knowledge/mcad_solution_faq.csv
+/mcad_solution_faq.csv

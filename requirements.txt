@@ -1,0 +1,28 @@
+# Core dependencies
+numpy>=1.24.0
+sounddevice>=0.4.6
+pynvml>=11.5.0
+onnxruntime>=1.16.0
+huggingface_hub>=0.20.0
+pandas>=2.1.0
+
+# STT providers
+useful-moonshine-onnx>=0.0.6
+nemo-toolkit[asr]>=1.23.0
+
+# TTS providers
+kokoro-onnx>=0.3.0
+qwen-tts>=0.1.0
+
+# LLM
+llama-cpp-python>=0.2.70
+
+# Audio/VAD
+torch>=2.1.0
+torchaudio>=2.1.0
+
+# GUI
+PyQt6>=6.6.0
+
+# Testing
+pytest>=7.4.0
